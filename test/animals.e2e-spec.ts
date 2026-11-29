@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import request from 'supertest';
 import { Repository } from 'typeorm';
@@ -23,7 +23,7 @@ import { Organization } from '../src/organizations/entities/organization.entity'
  * - Ajouter des tests E2E pour la création d'un animal par un utilisateur authentifié.
  * - Vérifier qu'un utilisateur non authentifié ne peut pas créer d'animal.
  * - Vérifier qu'un animal est toujours associé à l'organisation de l'utilisateur authentifié.
- * - Vérifier la création d'un animal avec et sans images
+ * - Vérifier la création d'un animal avec et sans images.
  */
 
 describe('Animals (e2e)', () => {
@@ -67,6 +67,10 @@ describe('Animals (e2e)', () => {
       .overrideProvider(CloudinaryService)
       .useValue({
         uploadImage: jest.fn(),
+        updateImages: jest.fn().mockResolvedValue({
+          images: [],
+          failedUploadsCount: 0,
+        }),
         deleteImage: jest.fn(),
       })
       .compile();
@@ -87,6 +91,8 @@ describe('Animals (e2e)', () => {
   });
 
   beforeEach(async () => {
+    jest.clearAllMocks();
+
     organization = await organizationRepository.save(
       organizationRepository.create({
         name: 'Les Grandes Oreilles',
@@ -99,155 +105,187 @@ describe('Animals (e2e)', () => {
     await organizationRepository.deleteAll();
   });
 
-  it('GET /animals - should return all animals', async () => {
-    const animal1 = animalRepository.create({
-      ...animalData,
-      adopted: false,
-      deleted: false,
-      organization,
+  describe('GET /animals', () => {
+    it('should return all animals', async () => {
+      const animal1 = animalRepository.create({
+        ...animalData,
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      const animal2 = animalRepository.create({
+        ...animalData,
+        name: 'Caramel',
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      await animalRepository.save([animal1, animal2]);
+
+      const response = await request(app.getHttpServer())
+        .get('/animals')
+        .expect(200);
+
+      expect(response.body).toHaveLength(2);
+      expect(response.body.map((animal: Animal) => animal.name)).toEqual([
+        'Biscotte',
+        'Caramel',
+      ]);
     });
 
-    const animal2 = animalRepository.create({
-      ...animalData,
-      name: 'Caramel',
-      adopted: false,
-      deleted: false,
-      organization,
+    it('should return an empty array if no animals exist', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/animals')
+        .expect(200);
+
+      expect(response.body).toEqual([]);
     });
 
-    await animalRepository.save([animal1, animal2]);
-
-    const response = await request(app.getHttpServer())
-      .get('/animals')
-      .expect(200);
-
-    expect(response.body).toHaveLength(2);
-    expect(response.body.map((animal: Animal) => animal.name)).toEqual([
-      'Biscotte',
-      'Caramel',
-    ]);
-  });
-
-  it('GET /animals - should return an empty array if no animals exist', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/animals')
-      .expect(200);
-
-    expect(response.body).toEqual([]);
-  });
-
-  it('GET /animals - should filter animals by species and gender', async () => {
-    const rabbit = animalRepository.create({
-      ...animalData,
-      name: 'Biscotte',
-      species: AnimalSpecies.RABBIT,
-      gender: AnimalGenders.FEMALE,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
-
-    const cat = animalRepository.create({
-      ...animalData,
-      name: 'Minette',
-      species: AnimalSpecies.CAT,
-      gender: AnimalGenders.FEMALE,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
-
-    const maleRabbit = animalRepository.create({
-      ...animalData,
-      name: 'Caramel',
-      species: AnimalSpecies.RABBIT,
-      gender: AnimalGenders.MALE,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
-
-    await animalRepository.save([rabbit, cat, maleRabbit]);
-
-    const response = await request(app.getHttpServer())
-      .get('/animals')
-      .query({
+    it('should filter animals by species and gender', async () => {
+      const rabbit = animalRepository.create({
+        ...animalData,
+        name: 'Biscotte',
         species: AnimalSpecies.RABBIT,
         gender: AnimalGenders.FEMALE,
-      })
-      .expect(200);
+        adopted: false,
+        deleted: false,
+        organization,
+      });
 
-    expect(response.body).toHaveLength(1);
-    expect(response.body[0].name).toBe('Biscotte');
-  });
+      const cat = animalRepository.create({
+        ...animalData,
+        name: 'Minette',
+        species: AnimalSpecies.CAT,
+        gender: AnimalGenders.FEMALE,
+        adopted: false,
+        deleted: false,
+        organization,
+      });
 
-  it('GET /animals - should filter animals by geographic radius', async () => {
-    const nearbyRabbit = animalRepository.create({
-      ...animalData,
-      name: 'Biscotte',
-      location: {
-        city: 'Toulon',
-        postalCode: '83000',
-        lat: 43.1242,
-        lon: 5.928,
-      },
-      adopted: false,
-      deleted: false,
-      organization,
+      const maleRabbit = animalRepository.create({
+        ...animalData,
+        name: 'Caramel',
+        species: AnimalSpecies.RABBIT,
+        gender: AnimalGenders.MALE,
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      await animalRepository.save([rabbit, cat, maleRabbit]);
+
+      const response = await request(app.getHttpServer())
+        .get('/animals')
+        .query({
+          species: AnimalSpecies.RABBIT,
+          gender: AnimalGenders.FEMALE,
+        })
+        .expect(200);
+
+      expect(response.body).toHaveLength(1);
+      expect(response.body[0].name).toBe('Biscotte');
     });
 
-    const distantRabbit = animalRepository.create({
-      ...animalData,
-      name: 'Caramel',
-      location: {
-        city: 'Marseille',
-        postalCode: '13000',
-        lat: 43.2965,
-        lon: 5.3698,
-      },
-      adopted: false,
-      deleted: false,
-      organization,
+    it('should filter animals by geographic radius', async () => {
+      const nearbyRabbit = animalRepository.create({
+        ...animalData,
+        name: 'Biscotte',
+        location: {
+          city: 'Toulon',
+          postalCode: '83000',
+          lat: 43.1242,
+          lon: 5.928,
+        },
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      const distantRabbit = animalRepository.create({
+        ...animalData,
+        name: 'Caramel',
+        location: {
+          city: 'Marseille',
+          postalCode: '13000',
+          lat: 43.2965,
+          lon: 5.3698,
+        },
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      await animalRepository.save([nearbyRabbit, distantRabbit]);
+
+      const response = await request(app.getHttpServer())
+        .get('/animals')
+        .query({
+          latitude: 43.1242,
+          longitude: 5.928,
+          radiusMeters: 1000,
+        })
+        .expect(200);
+
+      expect(response.body).toHaveLength(1);
+      expect(response.body[0].name).toBe('Biscotte');
+    });
+  });
+
+  describe('GET /animals/:id', () => {
+    it('should return an animal by id', async () => {
+      const animal = animalRepository.create({
+        ...animalData,
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      const savedAnimal = await animalRepository.save(animal);
+
+      const response = await request(app.getHttpServer())
+        .get(`/animals/${savedAnimal.id}`)
+        .expect(200);
+
+      expect(response.body.id).toBe(savedAnimal.id);
+      expect(response.body.name).toBe('Biscotte');
     });
 
-    await animalRepository.save([nearbyRabbit, distantRabbit]);
-
-    const response = await request(app.getHttpServer())
-      .get('/animals')
-      .query({
-        latitude: 43.1242,
-        longitude: 5.928,
-        radiusMeters: 1000,
-      })
-      .expect(200);
-
-    expect(response.body).toHaveLength(1);
-    expect(response.body[0].name).toBe('Biscotte');
-  });
-
-  it('GET /animals/:id - should return an animal by id', async () => {
-    const animal = animalRepository.create({
-      ...animalData,
-      adopted: false,
-      deleted: false,
-      organization,
+    it('should return 404 if animal does not exist', async () => {
+      await request(app.getHttpServer()).get('/animals/999999').expect(404);
     });
-
-    const savedAnimal = await animalRepository.save(animal);
-
-    const response = await request(app.getHttpServer())
-      .get(`/animals/${savedAnimal.id}`)
-      .expect(200);
-
-    expect(response.body.id).toBe(savedAnimal.id);
-    expect(response.body.name).toBe('Biscotte');
   });
 
-  it('GET /animals/:id - should return 404 if animal does not exist', async () => {
-    await request(app.getHttpServer()).get('/animals/999999').expect(404);
+  describe('POST /animals', () => {
+    it('should return 400 if DTO is invalid', async () => {
+      await request(app.getHttpServer()).post('/animals').send({}).expect(400);
+    });
   });
 
-  it('POST /animals - should return 400 if DTO is invalid', async () => {
-    await request(app.getHttpServer()).post('/animals').send({}).expect(400);
+  describe('PATCH /animals/:id', () => {
+    it('should update an animal', async () => {
+      const animal = animalRepository.create({
+        ...animalData,
+        adopted: false,
+        deleted: false,
+        organization,
+      });
+
+      const savedAnimal = await animalRepository.save(animal);
+
+      const response = await request(app.getHttpServer())
+        .patch(`/animals/${savedAnimal.id}`)
+        .send({ name: 'Nouvelle Biscotte' })
+        .expect(200);
+
+      expect(response.body.animal.name).toBe('Nouvelle Biscotte');
+
+      const updatedAnimal = await animalRepository.findOneBy({
+        id: savedAnimal.id,
+      });
+
+      expect(updatedAnimal?.name).toBe('Nouvelle Biscotte');
+    });
   });
 });

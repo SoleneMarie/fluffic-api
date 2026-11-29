@@ -3,6 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 
+import {
+  ExistingImageOrderDto,
+  NewImageOrderDto,
+} from './dto/cloudinary-image.dto';
 import { TCloudinaryImage } from './types/cloudinary-image-type';
 
 @Injectable()
@@ -59,5 +63,72 @@ export class CloudinaryService {
     await cloudinary.uploader.destroy(publicId, {
       resource_type: 'image',
     });
+  }
+
+  async updateImages(
+    imageOrder: (ExistingImageOrderDto | NewImageOrderDto)[] | undefined,
+    existingImages: TCloudinaryImage[],
+    filesToUpload: Express.Multer.File[],
+    folder: string,
+  ): Promise<{
+    images: TCloudinaryImage[];
+    failedUploadsCount: number;
+  }> {
+    const uploadResults = await Promise.allSettled(
+      filesToUpload.map((file) => this.uploadImage(file, folder)),
+    );
+
+    const successfulUploads = uploadResults
+      .map((result, index) => ({
+        result,
+        fileIndex: index,
+      }))
+      .filter(
+        (
+          item,
+        ): item is {
+          result: PromiseFulfilledResult<TCloudinaryImage>;
+          fileIndex: number;
+        } => item.result.status === 'fulfilled',
+      );
+
+    const failedUploadsCount = uploadResults.filter(
+      (result) => result.status === 'rejected',
+    ).length;
+
+    const updatedImages: TCloudinaryImage[] = [];
+
+    if (imageOrder === undefined) {
+      updatedImages.push(...existingImages);
+
+      for (const upload of successfulUploads) {
+        updatedImages.push(upload.result.value);
+      }
+    } else {
+      for (const image of imageOrder) {
+        if (image.type === 'existing') {
+          const existingImage = existingImages.find(
+            (existing) => existing.publicId === image.publicId,
+          );
+
+          if (existingImage) {
+            updatedImages.push(existingImage);
+          }
+        } else {
+          const successfulUpload = successfulUploads.find(
+            (upload) => upload.fileIndex === image.fileIndex,
+          );
+
+          if (successfulUpload) {
+            updatedImages.push(successfulUpload.result.value);
+          }
+        }
+      }
+    }
+
+    return {
+      images: updatedImages,
+      failedUploadsCount,
+    };
   }
 }

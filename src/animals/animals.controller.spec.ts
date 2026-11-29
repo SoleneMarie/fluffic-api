@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AnimalsController } from './animals.controller';
 import { AnimalsService } from './animals.service';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
+import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
 
 describe('AnimalsController', () => {
@@ -13,6 +14,7 @@ describe('AnimalsController', () => {
     create: jest.fn(),
     findAll: jest.fn(),
     findOne: jest.fn(),
+    updateOne: jest.fn(),
   };
 
   beforeEach(async () => {
@@ -126,5 +128,101 @@ describe('AnimalsController', () => {
     );
 
     expect(result).toEqual(response);
+  });
+
+  it('should update an animal', async () => {
+    const animalId = 1;
+
+    const updateAnimalDto = {
+      name: 'Poupette updated',
+      description: 'Une lapine encore plus adorable',
+    } as UpdateAnimalDto;
+
+    const animal = {
+      id: animalId,
+      name: 'Poupette updated',
+      description: 'Une lapine encore plus adorable',
+    } as Animal;
+
+    const response = {
+      animal,
+      failedUploadsCount: 0,
+    };
+
+    mockAnimalsService.updateOne.mockResolvedValue(response);
+
+    const result = await controller.updateOne(animalId, updateAnimalDto);
+
+    expect(mockAnimalsService.updateOne).toHaveBeenCalledTimes(1);
+    expect(mockAnimalsService.updateOne).toHaveBeenCalledWith(
+      animalId,
+      1,
+      updateAnimalDto,
+      undefined,
+    );
+
+    expect(result).toEqual(response);
+  });
+
+  it('should pass uploaded images to the service when updating an animal', async () => {
+    const animalId = 1;
+
+    const updateAnimalDto = {
+      name: 'Poupette updated',
+      imageOrder: [
+        {
+          type: 'new',
+          fileIndex: 0,
+        },
+      ],
+    } as UpdateAnimalDto;
+
+    const files = [{ originalname: 'new-photo.jpg' }] as Express.Multer.File[];
+
+    const animal = {
+      id: animalId,
+      name: 'Poupette updated',
+    } as Animal;
+
+    const response = {
+      animal,
+      failedUploadsCount: 0,
+    };
+
+    mockAnimalsService.updateOne.mockResolvedValue(response);
+
+    const result = await controller.updateOne(animalId, updateAnimalDto, files);
+
+    expect(mockAnimalsService.updateOne).toHaveBeenCalledWith(
+      animalId,
+      1,
+      updateAnimalDto,
+      files,
+    );
+
+    expect(result).toEqual(response);
+  });
+
+  it('should propagate service errors when updating an animal', async () => {
+    const animalId = 424242;
+
+    const updateAnimalDto = {
+      name: 'Poupette updated',
+    } as UpdateAnimalDto;
+
+    mockAnimalsService.updateOne.mockRejectedValue(
+      new NotFoundException('Animal introuvable'),
+    );
+
+    await expect(
+      controller.updateOne(animalId, updateAnimalDto),
+    ).rejects.toThrow(NotFoundException);
+
+    expect(mockAnimalsService.updateOne).toHaveBeenCalledWith(
+      animalId,
+      1,
+      updateAnimalDto,
+      undefined,
+    );
   });
 });

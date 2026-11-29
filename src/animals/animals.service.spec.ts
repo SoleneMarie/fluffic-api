@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { TCloudinaryImage } from '../cloudinary/types/cloudinary-image-type';
 import {
   AnimalGenders,
   AnimalSpecies,
@@ -11,6 +12,7 @@ import {
 import { Organization } from '../organizations/entities/organization.entity';
 import { AnimalsService } from './animals.service';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
+import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
 
 describe('AnimalsService', () => {
@@ -19,6 +21,7 @@ describe('AnimalsService', () => {
   const mockAnimalRepository = {
     create: jest.fn(),
     save: jest.fn(),
+    findOne: jest.fn(),
     findOneBy: jest.fn(),
     createQueryBuilder: jest.fn(),
   };
@@ -34,6 +37,7 @@ describe('AnimalsService', () => {
 
   const mockCloudinaryService = {
     uploadImage: jest.fn(),
+    updateImages: jest.fn(),
     deleteImage: jest.fn(),
   };
 
@@ -446,5 +450,186 @@ describe('AnimalsService', () => {
 
     expect(mockAnimalRepository.create).not.toHaveBeenCalled();
     expect(mockAnimalRepository.save).not.toHaveBeenCalled();
+  });
+
+  describe('updateOne', () => {
+    const organizationId = 1;
+    const animalId = 1;
+
+    const imageA: TCloudinaryImage = {
+      url: 'https://cloudinary.test/image-a.jpg',
+      publicId: 'folder/image-a',
+    };
+
+    const imageB: TCloudinaryImage = {
+      url: 'https://cloudinary.test/image-b.jpg',
+      publicId: 'folder/image-b',
+    };
+
+    const newImage: TCloudinaryImage = {
+      url: 'https://cloudinary.test/image-c.jpg',
+      publicId: 'folder/image-c',
+    };
+
+    const createExistingAnimal = (): Animal =>
+      ({
+        id: animalId,
+        name: 'Luna',
+        images: [imageA, imageB],
+      }) as Animal;
+
+    it('should throw NotFoundException if animal does not exist', async () => {
+      mockAnimalRepository.findOne.mockResolvedValue(null);
+
+      await expect(
+        service.updateOne(animalId, organizationId, {} as UpdateAnimalDto),
+      ).rejects.toThrow(NotFoundException);
+
+      expect(mockAnimalRepository.save).not.toHaveBeenCalled();
+      expect(mockCloudinaryService.updateImages).not.toHaveBeenCalled();
+    });
+
+    it('should update an animal and delete images no longer referenced', async () => {
+      const updateAnimalDto = {
+        name: 'Luna updated',
+        imageOrder: [
+          {
+            type: 'existing',
+            publicId: imageA.publicId,
+          },
+        ],
+      } as UpdateAnimalDto;
+
+      mockAnimalRepository.findOne.mockResolvedValue(createExistingAnimal());
+
+      mockCloudinaryService.updateImages.mockResolvedValue({
+        images: [imageA],
+        failedUploadsCount: 0,
+      });
+
+      mockAnimalRepository.save.mockResolvedValue(createExistingAnimal());
+      mockCloudinaryService.deleteImage.mockResolvedValue(undefined);
+
+      const result = await service.updateOne(
+        animalId,
+        organizationId,
+        updateAnimalDto,
+      );
+
+      expect(mockAnimalRepository.findOne).toHaveBeenCalledWith({
+        where: {
+          id: animalId,
+          organization: {
+            id: organizationId,
+          },
+        },
+      });
+
+      expect(mockCloudinaryService.updateImages).toHaveBeenCalledWith(
+        updateAnimalDto.imageOrder,
+        [imageA, imageB],
+        [],
+        `fluffic/organizations/${organizationId}/animals/${animalId}`,
+      );
+
+      expect(mockAnimalRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: animalId,
+          name: 'Luna updated',
+          images: [imageA],
+        }),
+      );
+
+      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledTimes(1);
+      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledWith(
+        imageB.publicId,
+      );
+
+      expect(result).toEqual({
+        animal: createExistingAnimal(),
+        failedUploadsCount: 0,
+      });
+    });
+
+    it('should delete newly uploaded images if saving the animal fails', async () => {
+      const file = {
+        buffer: Buffer.from('fake image'),
+      } as Express.Multer.File;
+
+      const updateAnimalDto = {
+        imageOrder: [
+          {
+            type: 'new',
+            fileIndex: 0,
+          },
+        ],
+      } as UpdateAnimalDto;
+
+      const databaseError = new Error('Database save failed');
+
+      mockAnimalRepository.findOne.mockResolvedValue(createExistingAnimal());
+
+      mockCloudinaryService.updateImages.mockResolvedValue({
+        images: [newImage],
+        failedUploadsCount: 0,
+      });
+
+      mockAnimalRepository.save.mockRejectedValue(databaseError);
+      mockCloudinaryService.deleteImage.mockResolvedValue(undefined);
+
+      await expect(
+        service.updateOne(animalId, organizationId, updateAnimalDto, [file]),
+      ).rejects.toThrow(databaseError);
+
+      expect(mockCloudinaryService.updateImages).toHaveBeenCalledWith(
+        updateAnimalDto.imageOrder,
+        [imageA, imageB],
+        [file],
+        `fluffic/organizations/${organizationId}/animals/${animalId}`,
+      );
+
+      // La nouvelle image doit être supprimée de Cloudinary.
+      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledWith(
+        newImage.publicId,
+      );
+
+      // Les anciennes images ne doivent pas être supprimées.
+      expect(mockCloudinaryService.deleteImage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should keep existing images if imageOrder is undefined', async () => {
+      const updateAnimalDto = {
+        name: 'Luna updated',
+      } as UpdateAnimalDto;
+
+      mockAnimalRepository.findOne.mockResolvedValue(createExistingAnimal());
+
+      mockCloudinaryService.updateImages.mockResolvedValue({
+        images: [imageA, imageB],
+        failedUploadsCount: 0,
+      });
+
+      mockAnimalRepository.save.mockResolvedValue(createExistingAnimal());
+
+      const result = await service.updateOne(
+        animalId,
+        organizationId,
+        updateAnimalDto,
+      );
+
+      expect(mockCloudinaryService.updateImages).toHaveBeenCalledWith(
+        undefined,
+        [imageA, imageB],
+        [],
+        `fluffic/organizations/${organizationId}/animals/${animalId}`,
+      );
+
+      expect(mockCloudinaryService.deleteImage).not.toHaveBeenCalled();
+
+      expect(result).toEqual({
+        animal: createExistingAnimal(),
+        failedUploadsCount: 0,
+      });
+    });
   });
 });
