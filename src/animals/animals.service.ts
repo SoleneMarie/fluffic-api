@@ -27,6 +27,7 @@ export class AnimalsService {
     organizationId: number,
   ): Promise<TCreateAnimalResponse> {
     const organization = await this.organizationRepository.findOneBy({
+      
       id: organizationId,
     });
 
