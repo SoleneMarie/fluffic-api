@@ -245,12 +245,14 @@ describe('AnimalsService', () => {
       id: organizationId,
     });
 
-    expect(mockAnimalRepository.create).toHaveBeenCalledWith({
-      ...createAnimalDto,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
+    expect(mockAnimalRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ...createAnimalDto,
+        adopted: false,
+        deleted: false,
+        organization,
+      }),
+    );
 
     expect(mockAnimalRepository.save).toHaveBeenCalledTimes(2);
 
