@@ -3,9 +3,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { CloudinaryService } from '../cloudinary/cloudinary.service';
+import { validateImageOrder } from '../cloudinary/utils/validate-image-order.util';
 import { Organization } from '../organizations/entities/organization.entity';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
 import { SearchAnimalsDto } from './dto/search-animal/search-animals.dto';
+import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
 import { TCreateAnimalResponse } from './types';
 
@@ -25,20 +27,20 @@ export class AnimalsService {
     organizationId: number,
   ): Promise<TCreateAnimalResponse> {
     const organization = await this.organizationRepository.findOneBy({
+      
       id: organizationId,
     });
 
     if (!organization) {
       throw new NotFoundException(`Organisation ${organizationId} introuvable`);
     }
-
-    const animal = this.animalRepository.create({
-      ...createAnimalDto,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
-
+    const animal = this.animalRepository.create(
+      Object.assign(new Animal(), createAnimalDto, {
+        adopted: false,
+        deleted: false,
+        organization,
+      }),
+    );
     const savedAnimal = await this.animalRepository.save(animal);
 
     const cloudinaryFolder = `fluffic/organizations/${organizationId}/animals/${savedAnimal.id}`;
@@ -142,5 +144,81 @@ export class AnimalsService {
       throw new NotFoundException(`Animal ${id} introuvable`);
     }
     return animal;
+  }
+
+  async updateOne(
+    animalId: number,
+    organizationId: number,
+    updateAnimalDto: UpdateAnimalDto,
+    files?: Express.Multer.File[],
+  ): Promise<TCreateAnimalResponse> {
+    const existingAnimal = await this.animalRepository.findOne({
+      where: {
+        id: animalId,
+        organization: {
+          id: organizationId,
+        },
+      },
+    });
+
+    if (!existingAnimal) {
+      throw new NotFoundException('Animal introuvable');
+    }
+
+    const filesToUpload = files ?? [];
+
+    const { imageOrder, ...animalData } = updateAnimalDto;
+
+    const existingImages = existingAnimal.images;
+
+    validateImageOrder(imageOrder, existingAnimal.images, filesToUpload, 5);
+
+    const { images: updatedImages, failedUploadsCount } =
+      await this.cloudinaryService.updateImages(
+        imageOrder,
+        existingImages,
+        filesToUpload,
+        `fluffic/organizations/${organizationId}/animals/${animalId}`,
+      );
+
+    const existingPublicIds = existingImages.map((image) => image.publicId);
+
+    const newImages = updatedImages.filter(
+      (image) => !existingPublicIds.includes(image.publicId),
+    );
+
+    const updatedPublicIds = updatedImages.map((image) => image.publicId);
+
+    const imagesToDelete = existingImages.filter(
+      (image) => !updatedPublicIds.includes(image.publicId),
+    );
+
+    Object.assign(existingAnimal, animalData);
+    existingAnimal.images = updatedImages;
+
+    let updatedAnimal: Animal;
+
+    try {
+      updatedAnimal = await this.animalRepository.save(existingAnimal);
+    } catch (error) {
+      await Promise.allSettled(
+        newImages.map((image) =>
+          this.cloudinaryService.deleteImage(image.publicId),
+        ),
+      );
+
+      throw error;
+    }
+
+    await Promise.allSettled(
+      imagesToDelete.map((image) =>
+        this.cloudinaryService.deleteImage(image.publicId),
+      ),
+    );
+
+    return {
+      animal: updatedAnimal,
+      failedUploadsCount,
+    };
   }
 }
