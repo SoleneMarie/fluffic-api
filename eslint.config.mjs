@@ -10,6 +10,7 @@ export default defineConfig([
       parser: tsParser,
       parserOptions: {
         sourceType: 'module',
+        projectService: true,
       },
     },
     plugins: {
@@ -19,6 +20,7 @@ export default defineConfig([
     rules: {
       'simple-import-sort/imports': 'error',
       'simple-import-sort/exports': 'error',
+      '@typescript-eslint/no-misused-spread': 'error',
     },
   },
 

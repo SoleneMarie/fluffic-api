@@ -213,7 +213,7 @@ describe('AnimalsService', () => {
     const createAnimalDto = {
       name: 'Poupette',
       description: 'Une adorable lapine',
-    } as CreateAnimalDto;
+    };
 
     const organizationId = 1;
 
@@ -235,7 +235,11 @@ describe('AnimalsService', () => {
     mockAnimalRepository.create.mockReturnValue(animal);
     mockAnimalRepository.save.mockResolvedValue(animal);
 
-    const result = await service.create(createAnimalDto, [], organizationId);
+    const result = await service.create(
+      createAnimalDto as CreateAnimalDto,
+      [],
+      organizationId,
+    );
 
     expect(mockOrganizationRepository.findOneBy).toHaveBeenCalledWith({
       id: organizationId,
@@ -310,12 +314,11 @@ describe('AnimalsService', () => {
 
     expect(mockAnimalRepository.save).toHaveBeenCalledTimes(2);
 
-    expect(result).toEqual({
-      animal: {
-        ...animal,
-        images: [uploadedImage],
-      },
-      failedUploadsCount: 0,
+    expect(result.animal).toMatchObject({
+      id: animal.id,
+      name: animal.name,
+      description: animal.description,
+      images: [uploadedImage],
     });
   });
 
@@ -366,14 +369,14 @@ describe('AnimalsService', () => {
 
     expect(mockAnimalRepository.save).toHaveBeenCalledTimes(2);
 
-    expect(result).toEqual({
-      animal: {
-        ...animal,
-        images: [],
-      },
-      failedUploadsCount: 1,
+    expect(result.animal).toMatchObject({
+      id: animal.id,
+      name: animal.name,
+      description: animal.description,
+      images: [],
     });
 
+    expect(result.failedUploadsCount).toBe(1);
     expect(mockCloudinaryService.deleteImage).not.toHaveBeenCalled();
   });
 

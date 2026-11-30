@@ -33,14 +33,13 @@ export class AnimalsService {
     if (!organization) {
       throw new NotFoundException(`Organisation ${organizationId} introuvable`);
     }
-
-    const animal = this.animalRepository.create({
-      ...createAnimalDto,
-      adopted: false,
-      deleted: false,
-      organization,
-    });
-
+    const animal = this.animalRepository.create(
+      Object.assign(new Animal(), createAnimalDto, {
+        adopted: false,
+        deleted: false,
+        organization,
+      }),
+    );
     const savedAnimal = await this.animalRepository.save(animal);
 
     const cloudinaryFolder = `fluffic/organizations/${organizationId}/animals/${savedAnimal.id}`;

@@ -165,7 +165,7 @@ describe('AnimalsService (integration)', () => {
     });
 
     const animal2 = animalRepository.create({
-      ...(animalData as CreateAnimalDto),
+      ...animalData,
       name: 'Caramel',
       adopted: false,
       deleted: false,

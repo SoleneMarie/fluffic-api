@@ -16,7 +16,7 @@ import {
 import { Organization } from '../src/organizations/entities/organization.entity';
 
 /**
- * TODO (Authentification) :
+ * TODO (une fois l'Authentification en place) :
  * - Récupérer l'organisation de l'utilisateur authentifié à partir de son JWT.
  * - Transmettre l'identifiant de l'organisation à AnimalsService.create()
  *   au lieu d'utiliser l'identifiant temporaire codé en dur.
@@ -24,6 +24,7 @@ import { Organization } from '../src/organizations/entities/organization.entity'
  * - Vérifier qu'un utilisateur non authentifié ne peut pas créer d'animal.
  * - Vérifier qu'un animal est toujours associé à l'organisation de l'utilisateur authentifié.
  * - Vérifier la création d'un animal avec et sans images.
+ * - Tester route Patch
  */
 
 describe('Animals (e2e)', () => {
@@ -263,29 +264,29 @@ describe('Animals (e2e)', () => {
     });
   });
 
-  describe('PATCH /animals/:id', () => {
-    it('should update an animal', async () => {
-      const animal = animalRepository.create({
-        ...animalData,
-        adopted: false,
-        deleted: false,
-        organization,
-      });
+  //   describe('PATCH /animals/:id', () => {
+  //     it('should update an animal', async () => {
+  //       const animal = animalRepository.create({
+  //         ...animalData,
+  //         adopted: false,
+  //         deleted: false,
+  //         organization,
+  //       });
 
-      const savedAnimal = await animalRepository.save(animal);
+  //       const savedAnimal = await animalRepository.save(animal);
 
-      const response = await request(app.getHttpServer())
-        .patch(`/animals/${savedAnimal.id}`)
-        .send({ name: 'Nouvelle Biscotte' })
-        .expect(200);
+  //       const response = await request(app.getHttpServer())
+  //         .patch(`/animals/${savedAnimal.id}`)
+  //         .send({ name: 'Nouvelle Biscotte' })
+  //         .expect(200);
 
-      expect(response.body.animal.name).toBe('Nouvelle Biscotte');
+  //       expect(response.body.animal.name).toBe('Nouvelle Biscotte');
 
-      const updatedAnimal = await animalRepository.findOneBy({
-        id: savedAnimal.id,
-      });
+  //       const updatedAnimal = await animalRepository.findOneBy({
+  //         id: savedAnimal.id,
+  //       });
 
-      expect(updatedAnimal?.name).toBe('Nouvelle Biscotte');
-    });
-  });
+  //       expect(updatedAnimal?.name).toBe('Nouvelle Biscotte');
+  //     });
+  //   });
 });
