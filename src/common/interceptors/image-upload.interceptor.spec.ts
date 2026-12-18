@@ -19,7 +19,7 @@ describe('imageUploadInterceptor', () => {
 
     imageUploadInterceptor();
 
-    const options = jest.mocked(FilesInterceptor).mock.calls[0][2];
+    const options = jest.mocked(FilesInterceptor).mock.calls[0][2]!;
     fileFilter = options.fileFilter as typeof fileFilter;
   });
 

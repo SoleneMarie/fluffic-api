@@ -1,6 +1,7 @@
 import { Animal } from '../entities/animal.entity';
 import { AnimalListItemResponse } from '../models/animal-list-item-response.model';
 import { AnimalResponse } from '../models/animal-response.model';
+import { calculateAnimalAge } from '../utils/calculate-animal-age';
 
 export const toAnimalResponse = (animal: Animal): AnimalResponse => {
   return {
@@ -10,7 +11,7 @@ export const toAnimalResponse = (animal: Animal): AnimalResponse => {
     images: animal.images,
     species: animal.species,
     gender: animal.gender,
-    dateOfBirth: animal.dateOfBirth,
+    age: calculateAnimalAge(animal.dateOfBirth),
     tags: animal.tags,
     vaccinated: animal.vaccinated,
     sterilized: animal.sterilized,
@@ -34,7 +35,7 @@ export const toListItemAnimalResponse = (
     images: animal.images,
     species: animal.species,
     gender: animal.gender,
-    dateOfBirth: animal.dateOfBirth,
+    age: calculateAnimalAge(animal.dateOfBirth),
     location: animal.location,
     tags: animal.tags,
   };

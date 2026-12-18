@@ -12,7 +12,7 @@ describe('toAnimalResponse', () => {
     images: [],
     species: 'RABBIT',
     gender: 'FEMALE',
-    dateOfBirth: '2024-06-15',
+    dateOfBirth: new Date('2024-06-15T00:00:00'),
     tags: [],
     vaccinated: true,
     sterilized: true,
@@ -29,6 +29,15 @@ describe('toAnimalResponse', () => {
     profile: null,
   } as unknown as Animal;
 
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-18T12:00:00'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('should map an animal to its response', () => {
     const result = toAnimalResponse(animal);
 
@@ -39,7 +48,7 @@ describe('toAnimalResponse', () => {
       images: [],
       species: 'RABBIT',
       gender: 'FEMALE',
-      dateOfBirth: '2024-06-15',
+      age: '2 ans et 6 mois',
       tags: [],
       vaccinated: true,
       sterilized: true,
@@ -66,7 +75,7 @@ describe('toListItemAnimalResponse', () => {
     images: [],
     species: 'RABBIT',
     gender: 'FEMALE',
-    dateOfBirth: '2024-06-15',
+    dateOfBirth: new Date('2024-06-15T00:00:00'),
     tags: [],
     vaccinated: true,
     sterilized: true,
@@ -83,6 +92,15 @@ describe('toListItemAnimalResponse', () => {
     profile: null,
   } as unknown as Animal;
 
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-12-18T12:00:00'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('should map an animal to its list item response', () => {
     const result = toListItemAnimalResponse(animal);
 
@@ -92,7 +110,7 @@ describe('toListItemAnimalResponse', () => {
       images: [],
       species: 'RABBIT',
       gender: 'FEMALE',
-      dateOfBirth: '2024-06-15',
+      age: '2 ans et 6 mois',
       location: {
         city: 'Toulon',
         postalCode: '83000',

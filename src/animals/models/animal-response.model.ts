@@ -39,7 +39,7 @@ export interface AnimalResponse {
   images: TCloudinaryImage[];
   species: AnimalSpecies;
   gender: AnimalGenders;
-  dateOfBirth: Date;
+  age: string;
   tags: AnimalTags[];
   vaccinated: boolean;
   sterilized: boolean;

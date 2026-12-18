@@ -12,7 +12,7 @@ export class AnimalListItemResponse {
   images: TCloudinaryImage[];
   species: AnimalSpecies;
   gender: AnimalGenders;
-  dateOfBirth: Date;
+  age: string;
   location: TAnimalLocation;
   tags: AnimalTags[];
   compatibilityScore?: number;
