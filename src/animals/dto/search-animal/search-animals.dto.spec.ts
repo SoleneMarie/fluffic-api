@@ -73,4 +73,15 @@ describe('SearchAnimalsDto', () => {
       expect(errors).toHaveLength(0);
     });
   });
+
+  it('should transform a single species into an array', async () => {
+    const dto = plainToInstance(SearchAnimalsDto, {
+      species: AnimalSpecies.CAT,
+    });
+
+    expect(dto.species).toEqual([AnimalSpecies.CAT]);
+
+    const errors = await validate(dto);
+    expect(errors).toHaveLength(0);
+  });
 });

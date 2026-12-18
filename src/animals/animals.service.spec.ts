@@ -14,6 +14,10 @@ import { AnimalsService } from './animals.service';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
 import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
+import {
+  toAnimalResponse,
+  toListItemAnimalResponse,
+} from './mappers/animal-response.mappers';
 
 describe('AnimalsService', () => {
   let service: AnimalsService;
@@ -31,8 +35,12 @@ describe('AnimalsService', () => {
   };
 
   const mockQueryBuilder = {
+    leftJoinAndSelect: jest.fn(),
     andWhere: jest.fn(),
-    getMany: jest.fn(),
+    orderBy: jest.fn(),
+    skip: jest.fn(),
+    take: jest.fn(),
+    getManyAndCount: jest.fn(),
   };
 
   const mockCloudinaryService = {
@@ -41,10 +49,20 @@ describe('AnimalsService', () => {
     deleteImage: jest.fn(),
   };
 
+  const filters = {
+    page: 1,
+    limit: 10,
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
 
+    mockQueryBuilder.leftJoinAndSelect.mockReturnThis();
     mockQueryBuilder.andWhere.mockReturnThis();
+    mockQueryBuilder.orderBy.mockReturnThis();
+    mockQueryBuilder.skip.mockReturnThis();
+    mockQueryBuilder.take.mockReturnThis();
+
     mockAnimalRepository.createQueryBuilder.mockReturnValue(mockQueryBuilder);
 
     const module: TestingModule = await Test.createTestingModule({
@@ -73,36 +91,68 @@ describe('AnimalsService', () => {
   });
 
   it('should return all animals', async () => {
+    const organization = {
+      id: 1,
+      name: 'Les Grandes Oreilles',
+    } as Organization;
+
     const animals = [
-      { id: 1, name: 'Poupette' },
-      { id: 2, name: 'Oslo' },
+      { id: 1, name: 'Poupette', organization },
+      { id: 2, name: 'Oslo', organization },
     ] as Animal[];
 
-    mockQueryBuilder.getMany.mockResolvedValue(animals);
-    const result = await service.findAll({});
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([animals, 2]);
+
+    const result = await service.findAll({
+      page: 1,
+      limit: 10,
+    });
 
     expect(mockAnimalRepository.createQueryBuilder).toHaveBeenCalledWith(
       'animal',
     );
-    expect(mockQueryBuilder.getMany).toHaveBeenCalledTimes(1);
-    expect(result).toEqual(animals);
+
+    expect(mockQueryBuilder.getManyAndCount).toHaveBeenCalledTimes(1);
+
+    expect(result).toEqual({
+      animals: animals.map(toListItemAnimalResponse),
+      meta: {
+        total: 2,
+        page: 1,
+        limit: 10,
+        totalPages: 1,
+      },
+    });
   });
 
-  it('should not add any condition when no filters are provided', async () => {
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+  it('should use default pagination when no filters are provided', async () => {
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
-    await service.findAll({});
+    await service.findAll({
+      page: 1,
+      limit: 10,
+    });
 
-    expect(mockQueryBuilder.andWhere).not.toHaveBeenCalled();
-    expect(mockQueryBuilder.getMany).toHaveBeenCalledTimes(1);
+    expect(mockQueryBuilder.andWhere).toHaveBeenCalledWith(
+      'animal.deleted = :deleted',
+      { deleted: false },
+    );
+
+    expect(mockQueryBuilder.orderBy).toHaveBeenCalledWith('animal.id', 'ASC');
+    expect(mockQueryBuilder.skip).toHaveBeenCalledWith(0);
+    expect(mockQueryBuilder.take).toHaveBeenCalledWith(10);
+
+    expect(mockQueryBuilder.getManyAndCount).toHaveBeenCalledTimes(1);
   });
 
   it('should filter animals by species', async () => {
     const filters = {
+      page: 1,
+      limit: 10,
       species: [AnimalSpecies.CAT, AnimalSpecies.RABBIT],
     };
 
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
     await service.findAll(filters);
 
@@ -116,10 +166,12 @@ describe('AnimalsService', () => {
 
   it('should filter animals by tags', async () => {
     const filters = {
+      page: 1,
+      limit: 10,
       tags: [AnimalTags.CALM, AnimalTags.CUDDLY],
     };
 
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
     await service.findAll(filters);
 
@@ -133,10 +185,12 @@ describe('AnimalsService', () => {
 
   it('should filter animals by gender', async () => {
     const filters = {
+      page: 1,
+      limit: 10,
       gender: AnimalGenders.FEMALE,
     };
 
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
     await service.findAll(filters);
 
@@ -150,18 +204,20 @@ describe('AnimalsService', () => {
 
   it('should filter animals by geographic radius', async () => {
     const filters = {
+      page: 1,
+      limit: 10,
       latitude: 43.1242,
       longitude: 5.928,
       radiusMeters: 10000,
     };
 
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
     await service.findAll(filters);
 
-    expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(1);
+    expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(2);
 
-    const [condition, parameters] = mockQueryBuilder.andWhere.mock.calls[0];
+    const [condition, parameters] = mockQueryBuilder.andWhere.mock.calls[1];
 
     expect(condition).toContain('ST_DWithin');
 
@@ -174,6 +230,8 @@ describe('AnimalsService', () => {
 
   it('should combine multiple filters', async () => {
     const filters = {
+      page: 1,
+      limit: 10,
       species: [AnimalSpecies.CAT],
       tags: [AnimalTags.CALM],
       gender: AnimalGenders.FEMALE,
@@ -182,33 +240,69 @@ describe('AnimalsService', () => {
       radiusMeters: 10000,
     };
 
-    mockQueryBuilder.getMany.mockResolvedValue([]);
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 0]);
 
     await service.findAll(filters);
 
-    expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(4);
-    expect(mockQueryBuilder.getMany).toHaveBeenCalledTimes(1);
+    expect(mockQueryBuilder.andWhere).toHaveBeenCalledTimes(5);
+    expect(mockQueryBuilder.getManyAndCount).toHaveBeenCalledTimes(1);
+  });
+
+  it('should paginate animals correctly', async () => {
+    mockQueryBuilder.getManyAndCount.mockResolvedValue([[], 25]);
+
+    const result = await service.findAll({
+      page: 3,
+      limit: 10,
+    });
+
+    expect(mockQueryBuilder.skip).toHaveBeenCalledWith(20);
+    expect(mockQueryBuilder.take).toHaveBeenCalledWith(10);
+
+    expect(result.meta).toEqual({
+      total: 25,
+      page: 3,
+      limit: 10,
+      totalPages: 3,
+    });
   });
 
   it('should return an animal by its id', async () => {
-    const animal = { id: 2, name: 'Oslo' } as Animal;
-    mockAnimalRepository.findOneBy.mockResolvedValue(animal);
+    const animal = {
+      id: 2,
+      name: 'Oslo',
+      organization: {
+        id: 1,
+        name: 'Les Grandes Oreilles',
+      },
+    } as Animal;
+
+    mockAnimalRepository.findOne.mockResolvedValue(animal);
 
     const result = await service.findOne(2);
 
-    expect(mockAnimalRepository.findOneBy).toHaveBeenCalledTimes(1);
-    expect(mockAnimalRepository.findOneBy).toHaveBeenCalledWith({ id: 2 });
-    expect(result).toEqual(animal);
+    expect(mockAnimalRepository.findOne).toHaveBeenCalledWith({
+      where: { id: 2 },
+      relations: {
+        organization: true,
+      },
+    });
+
+    expect(result).toEqual(toAnimalResponse(animal));
   });
 
   it('should throw a notFoundException error if no animal is found', async () => {
-    mockAnimalRepository.findOneBy.mockResolvedValue(null);
-    const result = service.findOne(42);
+    mockAnimalRepository.findOne.mockResolvedValue(null);
 
-    expect(mockAnimalRepository.findOneBy).toHaveBeenCalledWith({ id: 42 });
-    await expect(result).rejects.toThrow(NotFoundException);
+    await expect(service.findOne(42)).rejects.toThrow(NotFoundException);
+
+    expect(mockAnimalRepository.findOne).toHaveBeenCalledWith({
+      where: { id: 42 },
+      relations: {
+        organization: true,
+      },
+    });
   });
-
   it('should create an animal', async () => {
     const createAnimalDto = {
       name: 'Poupette',

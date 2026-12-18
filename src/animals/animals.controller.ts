@@ -16,7 +16,8 @@ import { AnimalsService } from './animals.service';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
 import { SearchAnimalsDto } from './dto/search-animal/search-animals.dto';
 import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
-import { Animal } from './entities/animal.entity';
+import { AnimalResponse } from './models/animal-response.model';
+import { PaginatedAnimals } from './models/paginated-animals.model';
 import { TCreateAnimalResponse } from './types';
 
 @Controller('animals')
@@ -33,12 +34,12 @@ export class AnimalsController {
   }
 
   @Get()
-  findAll(@Query() filters: SearchAnimalsDto): Promise<Animal[]> {
+  findAll(@Query() filters: SearchAnimalsDto): Promise<PaginatedAnimals> {
     return this.animalsService.findAll(filters);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): Promise<Animal> {
+  findOne(@Param('id', ParseIntPipe) id: number): Promise<AnimalResponse> {
     return this.animalsService.findOne(id);
   }
 

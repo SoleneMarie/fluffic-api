@@ -9,6 +9,7 @@ import {
 
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { Organization } from './entities/organization.entity';
+import { OrganizationResponse } from './models/organization-response.model';
 import { OrganizationsService } from './organizations.service';
 
 @Controller('organizations')
@@ -23,12 +24,14 @@ export class OrganizationsController {
   }
 
   @Get()
-  findAll(): Promise<Organization[]> {
+  findAll(): Promise<OrganizationResponse[]> {
     return this.organizationsService.findAll();
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number): Promise<Organization> {
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<OrganizationResponse> {
     return this.organizationsService.findOne(id);
   }
 }

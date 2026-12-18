@@ -9,6 +9,12 @@ import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
 import { SearchAnimalsDto } from './dto/search-animal/search-animals.dto';
 import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
+import {
+  toAnimalResponse,
+  toListItemAnimalResponse,
+} from './mappers/animal-response.mappers';
+import { AnimalResponse } from './models/animal-response.model';
+import { PaginatedAnimals } from './models/paginated-animals.model';
 import { TCreateAnimalResponse } from './types';
 
 @Injectable()
@@ -27,7 +33,6 @@ export class AnimalsService {
     organizationId: number,
   ): Promise<TCreateAnimalResponse> {
     const organization = await this.organizationRepository.findOneBy({
-      
       id: organizationId,
     });
 
@@ -78,8 +83,14 @@ export class AnimalsService {
     }
   }
 
-  async findAll(filters: SearchAnimalsDto): Promise<Animal[]> {
-    const query = this.animalRepository.createQueryBuilder('animal');
+  async findAll(filters: SearchAnimalsDto): Promise<PaginatedAnimals> {
+    const query = this.animalRepository
+      .createQueryBuilder('animal')
+      .leftJoinAndSelect('animal.organization', 'organization');
+
+    query.andWhere('animal.deleted = :deleted', {
+      deleted: false,
+    });
 
     if (filters.species?.length) {
       query.andWhere('animal.species IN (:...species)', {
@@ -135,15 +146,38 @@ export class AnimalsService {
       );
     }
 
-    return query.getMany();
+    const { page, limit } = filters;
+
+    query
+      .orderBy('animal.id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [animals, total] = await query.getManyAndCount();
+
+    return {
+      animals: animals.map(toListItemAnimalResponse),
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
   }
 
-  async findOne(id: number): Promise<Animal> {
-    const animal = await this.animalRepository.findOneBy({ id });
-    if (!animal) {
+  async findOne(id: number): Promise<AnimalResponse> {
+    const animal = await this.animalRepository.findOne({
+      where: { id },
+      relations: {
+        organization: true,
+      },
+    });
+    if (!animal || animal.deleted) {
       throw new NotFoundException(`Animal ${id} introuvable`);
     }
-    return animal;
+
+    return toAnimalResponse(animal);
   }
 
   async updateOne(
