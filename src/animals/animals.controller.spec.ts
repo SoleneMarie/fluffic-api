@@ -4,6 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { AnimalsController } from './animals.controller';
 import { AnimalsService } from './animals.service';
 import { CreateAnimalDto } from './dto/create-animal/create-animal.dto';
+import { SearchAnimalsDto } from './dto/search-animal/search-animals.dto';
 import { UpdateAnimalDto } from './dto/update-animal/update-animal.dto';
 import { Animal } from './entities/animal.entity';
 
@@ -43,7 +44,7 @@ describe('AnimalsController', () => {
     ] as Animal[];
 
     mockAnimalsService.findAll.mockResolvedValue(animals);
-    const result = await controller.findAll({});
+    const result = await controller.findAll(new SearchAnimalsDto());
 
     expect(mockAnimalsService.findAll).toHaveBeenCalledTimes(1);
     expect(result).toEqual(animals);

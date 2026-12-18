@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { Organization } from './entities/organization.entity';
+import { OrganizationResponse } from './models/organization-response.model';
 
 @Injectable()
 export class OrganizationsService {
@@ -22,11 +23,11 @@ export class OrganizationsService {
     return this.organizationRepository.save(organization);
   }
 
-  findAll(): Promise<Organization[]> {
+  findAll(): Promise<OrganizationResponse[]> {
     return this.organizationRepository.find();
   }
 
-  async findOne(id: number): Promise<Organization> {
+  async findOne(id: number): Promise<OrganizationResponse> {
     const organization = await this.organizationRepository.findOneBy({
       id,
     });

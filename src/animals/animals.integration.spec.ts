@@ -174,19 +174,25 @@ describe('AnimalsService (integration)', () => {
 
     await animalRepository.save([animal1, animal2]);
 
-    const animals = await animalsService.findAll({});
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
+    });
 
-    expect(animals).toHaveLength(2);
-    expect(animals.map((animal) => animal.name)).toEqual([
+    expect(result.animals).toHaveLength(2);
+    expect(result.animals.map((animal) => animal.name).sort()).toEqual([
       'Biscotte',
       'Caramel',
     ]);
   });
 
   it('should return an empty array if no animals exist', async () => {
-    const animals = await animalsService.findAll({});
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
+    });
 
-    expect(animals).toEqual([]);
+    expect(result.animals).toEqual([]);
   });
 
   it('should filter animals by species', async () => {
@@ -209,12 +215,14 @@ describe('AnimalsService (integration)', () => {
 
     await animalRepository.save([rabbit, cat]);
 
-    const animals = await animalsService.findAll({
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
       species: [AnimalSpecies.RABBIT],
     });
 
-    expect(animals).toHaveLength(1);
-    expect(animals[0].name).toBe('Biscotte');
+    expect(result.animals).toHaveLength(1);
+    expect(result.animals[0].name).toBe('Biscotte');
   });
 
   it('should filter animals by tags', async () => {
@@ -238,12 +246,13 @@ describe('AnimalsService (integration)', () => {
 
     await animalRepository.save([calmRabbit, energeticRabbit]);
 
-    const animals = await animalsService.findAll({
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
       tags: [AnimalTags.CALM],
     });
-
-    expect(animals).toHaveLength(1);
-    expect(animals[0].name).toBe('Biscotte');
+    expect(result.animals).toHaveLength(1);
+    expect(result.animals[0].name).toBe('Biscotte');
   });
 
   it('should filter animals by gender', async () => {
@@ -267,12 +276,14 @@ describe('AnimalsService (integration)', () => {
 
     await animalRepository.save([femaleRabbit, maleRabbit]);
 
-    const animals = await animalsService.findAll({
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
       gender: AnimalGenders.FEMALE,
     });
 
-    expect(animals).toHaveLength(1);
-    expect(animals[0].name).toBe('Biscotte');
+    expect(result.animals).toHaveLength(1);
+    expect(result.animals[0].name).toBe('Biscotte');
   });
 
   it('should filter animals by geographic radius', async () => {
@@ -306,14 +317,16 @@ describe('AnimalsService (integration)', () => {
 
     await animalRepository.save([nearbyRabbit, distantRabbit]);
 
-    const animals = await animalsService.findAll({
+    const result = await animalsService.findAll({
+      page: 1,
+      limit: 10,
       latitude: 43.1242,
       longitude: 5.928,
       radiusMeters: 1000,
     });
 
-    expect(animals).toHaveLength(1);
-    expect(animals[0].name).toBe('Biscotte');
+    expect(result.animals).toHaveLength(1);
+    expect(result.animals[0].name).toBe('Biscotte');
   });
 
   it('should return an animal by id', async () => {

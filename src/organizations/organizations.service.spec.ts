@@ -4,6 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { Organization } from './entities/organization.entity';
+import { OrganizationResponse } from './models/organization-response.model';
 import { OrganizationsService } from './organizations.service';
 
 describe('OrganizationsService', () => {
@@ -39,7 +40,7 @@ describe('OrganizationsService', () => {
     const organizations = [
       { id: 1, name: 'Association des Papichats' },
       { id: 2, name: "Les lapins d'Elisa" },
-    ] as Organization[];
+    ] as OrganizationResponse[];
 
     mockOrganizationRepository.find.mockResolvedValue(organizations);
 
@@ -53,7 +54,7 @@ describe('OrganizationsService', () => {
     const organization = {
       id: 1,
       name: 'Association des Papichats',
-    } as Organization;
+    } as OrganizationResponse;
     mockOrganizationRepository.findOneBy.mockResolvedValue(organization);
 
     const result = await service.findOne(1);
@@ -82,7 +83,7 @@ describe('OrganizationsService', () => {
     const organization = {
       id: 1,
       name: 'Association des Papichats',
-    } as Organization;
+    } as OrganizationResponse;
 
     mockOrganizationRepository.create.mockReturnValue(organization);
     mockOrganizationRepository.save.mockResolvedValue(organization);

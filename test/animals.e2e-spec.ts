@@ -129,11 +129,18 @@ describe('Animals (e2e)', () => {
         .get('/animals')
         .expect(200);
 
-      expect(response.body).toHaveLength(2);
-      expect(response.body.map((animal: Animal) => animal.name)).toEqual([
-        'Biscotte',
-        'Caramel',
-      ]);
+      expect(response.body.animals).toHaveLength(2);
+
+      expect(
+        response.body.animals.map((animal: Animal) => animal.name).sort(),
+      ).toEqual(['Biscotte', 'Caramel']);
+
+      expect(response.body.meta).toEqual({
+        total: 2,
+        page: 1,
+        limit: 12,
+        totalPages: 1,
+      });
     });
 
     it('should return an empty array if no animals exist', async () => {
@@ -141,7 +148,14 @@ describe('Animals (e2e)', () => {
         .get('/animals')
         .expect(200);
 
-      expect(response.body).toEqual([]);
+      expect(response.body.animals).toEqual([]);
+
+      expect(response.body.meta).toEqual({
+        total: 0,
+        page: 1,
+        limit: 12,
+        totalPages: 0,
+      });
     });
 
     it('should filter animals by species and gender', async () => {
@@ -185,8 +199,9 @@ describe('Animals (e2e)', () => {
         })
         .expect(200);
 
-      expect(response.body).toHaveLength(1);
-      expect(response.body[0].name).toBe('Biscotte');
+      expect(response.body.animals).toHaveLength(1);
+      expect(response.body.animals[0].name).toBe('Biscotte');
+      expect(response.body.meta.total).toBe(1);
     });
 
     it('should filter animals by geographic radius', async () => {
@@ -229,8 +244,42 @@ describe('Animals (e2e)', () => {
         })
         .expect(200);
 
-      expect(response.body).toHaveLength(1);
-      expect(response.body[0].name).toBe('Biscotte');
+      expect(response.body.animals).toHaveLength(1);
+      expect(response.body.animals[0].name).toBe('Biscotte');
+      expect(response.body.meta.total).toBe(1);
+    });
+  });
+
+  it('should return the requested page of animals', async () => {
+    const animals = Array.from({ length: 15 }, (_, index) =>
+      animalRepository.create({
+        ...animalData,
+        name: `Animal ${index + 1}`,
+        adopted: false,
+        deleted: false,
+        organization,
+      }),
+    );
+
+    await animalRepository.save(animals);
+
+    const response = await request(app.getHttpServer())
+      .get('/animals')
+      .query({
+        page: 2,
+        limit: 5,
+      })
+      .expect(200);
+
+    expect(response.body.animals).toHaveLength(5);
+    expect(response.body.animals[0].name).toBe('Animal 6');
+    expect(response.body.animals[4].name).toBe('Animal 10');
+
+    expect(response.body.meta).toEqual({
+      total: 15,
+      page: 2,
+      limit: 5,
+      totalPages: 3,
     });
   });
 
